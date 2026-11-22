@@ -1,0 +1,25 @@
+[Unit]
+Description=Agente del honeypot (envia eventos de Cowrie a la API)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=honeyagent
+Group=honeyagent
+# Permite leer el log de Cowrie sin correr el agente como el usuario cowrie
+SupplementaryGroups=cowrie
+EnvironmentFile=/etc/honeypot-agent.env
+ExecStart=/usr/bin/python3 /opt/honeypot-agent/agent.py
+Restart=always
+RestartSec=5
+# /var/lib/honeypot-agent (guarda hasta donde se leyo el log)
+StateDirectory=honeypot-agent
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target
