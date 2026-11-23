@@ -1,3 +1,7 @@
+"""Punto de arranque: aqui (y solo aqui) se eligen las implementaciones concretas.
+
+    uvicorn app.main:app --host 127.0.0.1 --port 8000
+"""
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -22,6 +26,10 @@ from app.shared.config import Settings, load_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("main")
+# httpx imprime la URL completa en INFO y la de Telegram lleva el token del bot:
+# sin esto el token queda escrito en los logs de Render.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 def build_notifier(settings: Settings) -> Notifier:

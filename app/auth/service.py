@@ -81,8 +81,32 @@ def _default_connect(conninfo: str):
                            prepare_threshold=None, options="-c client_encoding=UTF8")
 
 
-_BAD_CREDENTIALS = ("password authentication failed", "authentication failed",
-                    "tenant or user not found", "does not exist", "no pg_hba.conf entry")
+# Errores en los que el servidor SI respondio (libpq los marca con "FATAL:") pero por
+# falta de capacidad y no por las credenciales: eso es 503, no 401.
+_SERVER_BUSY = ("too many connections", "max client", "remaining connection slots",
+                "shutting down", "starting up", "recovery mode", "no more connections",
+                "pool", "timeout", "too many")
+
+
+def _is_bad_credentials(message: str) -> bool:
+    """True si el servidor o el pooler respondieron rechazando al usuario.
+
+    libpq antepone "FATAL:" a los errores enviados por el servidor, tanto para una
+    contrasena incorrecta como para un rol inexistente o un pooler que no reconoce al
+    usuario. Los fallos de red (rechazada, sin ruta, DNS, tiempo agotado) no lo llevan.
+    """
+    message = message.lower()
+    if "fatal:" not in message:
+        return False
+    return not any(marker in message for marker in _SERVER_BUSY)
+
+
+def _safe_reason(exc: Exception, password: str) -> str:
+    """Primera linea del error, sin la contrasena y acotada (para el log)."""
+    text = " ".join(str(exc).split())
+    if password:
+        text = text.replace(password, "***")
+    return text[:240]
 
 
 class DashboardAuth:
@@ -132,15 +156,16 @@ class DashboardAuth:
             ).fetchone()
             member = bool(row and row[0])
         except OperationalError as exc:
-            message = str(exc).lower()
-            if any(marker in message for marker in _BAD_CREDENTIALS):
+            reason = _safe_reason(exc, password)
+            if _is_bad_credentials(str(exc)):
                 self._limiter.fail(key)
-                log.warning("Login rechazado para %r", username[:32])
+                log.warning("Login rechazado para %r: %s", username[:32], reason)
                 raise InvalidCredentials() from None
-            log.error("Login: la base de datos no esta disponible: %s", type(exc).__name__)
+            log.error("Login: la base de datos no esta disponible: %s", reason)
             raise AuthUnavailable() from None
         except PgError as exc:
-            log.error("Login: error consultando la base de datos: %s", type(exc).__name__)
+            log.error("Login: error consultando la base de datos: %s: %s",
+                      type(exc).__name__, _safe_reason(exc, password))
             raise AuthUnavailable() from None
         finally:
             if conn is not None:
