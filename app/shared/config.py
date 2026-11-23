@@ -1,4 +1,3 @@
-"""Configuracion desde variables de entorno (.env opcional)."""
 import logging
 import os
 from dataclasses import dataclass, field
@@ -34,8 +33,13 @@ def _parse_list(raw: str) -> frozenset[str]:
 @dataclass(frozen=True)
 class Settings:
     database_path: str = "honeypot.db"
+    database_url: str | None = None      # si existe, se usa PostgreSQL en vez de SQLite
     sensor_keys: dict[str, str] = field(default_factory=dict)
     admin_key: str = ""
+    # login del dashboard con roles de PostgreSQL
+    dashboard_role: str = "dashboard_admins"
+    login_max_attempts: int = 5
+    login_window_seconds: int = 300
     # ciclo de vida
     attack_idle_seconds: int = 30 * 60   # sin actividad de ese tipo => ataque finalizado
     sweep_interval: int = 60
@@ -52,8 +56,12 @@ class Settings:
 def load_settings() -> Settings:
     settings = Settings(
         database_path=os.getenv("DATABASE_PATH", "honeypot.db"),
+        database_url=os.getenv("DATABASE_URL") or None,
         sensor_keys=_parse_pairs(os.getenv("SENSOR_KEYS", ""), "SENSOR_KEYS"),
         admin_key=os.getenv("ADMIN_API_KEY", ""),
+        dashboard_role=os.getenv("DASHBOARD_ROLE", "dashboard_admins"),
+        login_max_attempts=int(os.getenv("LOGIN_MAX_ATTEMPTS", "5")),
+        login_window_seconds=int(os.getenv("LOGIN_WINDOW_SECONDS", "300")),
         attack_idle_seconds=int(float(os.getenv("ATTACK_IDLE_MINUTES", "30")) * 60),
         sweep_interval=int(os.getenv("SWEEP_INTERVAL", "60")),
         sensor_offline_seconds=int(os.getenv("SENSOR_OFFLINE_SECONDS", "300")),

@@ -7,6 +7,7 @@ pkgs.mkShell {
       ps.uvicorn
       ps.httpx
       ps.python-dotenv
+      ps.psycopg
       ps.pytest
     ]))
   ];

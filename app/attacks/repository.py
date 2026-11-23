@@ -1,10 +1,3 @@
-"""Repositorio SQLite (sqlite3 de la libreria estandar). Consultas siempre parametrizadas.
-
-Tablas:
-  attacks : un ataque = sensor + IP + tipo, abierto hasta quedar inactivo
-  events  : eventos crudos de cada ataque (acotados por el servicio)
-  sensors : ultimo contacto de cada honeypot
-"""
 import json
 import sqlite3
 import threading
@@ -193,3 +186,11 @@ class SqliteRepository:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+def open_repository(database_url: str | None = None, database_path: str = "honeypot.db"):
+    """PostgreSQL si hay DATABASE_URL; si no, SQLite en un archivo."""
+    if database_url:
+        from app.attacks.repository_pg import PostgresRepository
+        return PostgresRepository(database_url)
+    return SqliteRepository(database_path)

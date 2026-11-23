@@ -1,7 +1,3 @@
-"""Punto de arranque: aqui (y solo aqui) se eligen las implementaciones concretas.
-
-    uvicorn app.main:app --host 127.0.0.1 --port 8000
-"""
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -11,9 +7,11 @@ from fastapi import FastAPI
 from app.alerts.commands import CommandListener
 from app.alerts.handlers import build_commands
 from app.alerts.notifier import NullNotifier, Notifier
-from app.attacks.repository import SqliteRepository
+from app.attacks.repository import open_repository
 from app.attacks.router import router as attacks_router
 from app.attacks.service import AttackService
+from app.auth.router import router as auth_router
+from app.auth.service import DashboardAuth, LoginLimiter
 from app.events.router import router as events_router
 from app.events.service import IngestService
 from app.reports.router import router as reports_router
@@ -55,7 +53,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        repo = SqliteRepository(settings.database_path)
+        repo = open_repository(settings.database_url, settings.database_path)
         alerts = notifier or build_notifier(settings)
         ingest = IngestService(repo, alerts, idle_seconds=settings.attack_idle_seconds)
         attacks = AttackService(repo)
@@ -68,6 +66,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         app.state.attacks = attacks
         app.state.reports = reports
         app.state.sensors = sensors
+        app.state.dashboard_auth = (
+            DashboardAuth(settings.database_url, settings.dashboard_role,
+                          limiter=LoginLimiter(settings.login_max_attempts,
+                                               settings.login_window_seconds))
+            if settings.database_url else None)
 
         tasks = [
             asyncio.create_task(alerts.run_background()),
@@ -97,6 +100,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     app.include_router(sensors_router)
     app.include_router(attacks_router)
     app.include_router(reports_router)
+    app.include_router(auth_router)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:
