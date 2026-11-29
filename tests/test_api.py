@@ -146,4 +146,4 @@ def test_sql_injection_stays_as_data():
         rows = c.get("/api/v1/attacks", headers=ADMIN).json()
         assert len(rows) == 1
         assert "'; DROP TABLE attacks; --" in rows[0]["summary"]["usernames"]
-        assert c.get("/api/v1/attacks?ip=' OR 1=1 --", headers=ADMIN).json() == []
+        assert c.get("/api/v1/attacks?ip=' OR 1=1 --", headers=ADMIN).status_code == 422

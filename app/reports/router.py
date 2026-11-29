@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 
 from app.attacks.domain import parse_period
 from app.reports.service import AttackNotClosed
 from app.sensors.auth import require_admin
+from app.shared.validation import MAX_ID
 
 router = APIRouter(prefix="/api/v1", tags=["reports"], dependencies=[Depends(require_admin)])
 
@@ -16,8 +17,7 @@ def _check_period(period: str) -> str:
 
 
 @router.get("/attacks/{attack_id}/report")
-def attack_report(attack_id: int, request: Request) -> dict:
-    """Reporte completo de un ataque. Solo existe cuando el ataque ya finalizo."""
+def attack_report(request: Request, attack_id: int = Path(ge=1, le=MAX_ID)) -> dict:
     try:
         return request.app.state.reports.attack_report(attack_id)
     except LookupError:
@@ -27,17 +27,15 @@ def attack_report(attack_id: int, request: Request) -> dict:
 
 
 @router.get("/reports")
-def general_report(request: Request, period: str = Query("24h")) -> dict:
-    """Reporte general: todos los ataques finalizados del periodo, agrupados por IP."""
+def general_report(request: Request, period: str = Query("24h", max_length=16)) -> dict:
     return request.app.state.reports.general_report(_check_period(period))
 
 
 @router.get("/stats/overview")
-def overview(request: Request, period: str = Query("24h")) -> dict:
+def overview(request: Request, period: str = Query("24h", max_length=16)) -> dict:
     return request.app.state.reports.overview(_check_period(period))
 
 
 @router.get("/stats/compare")
 def compare(request: Request) -> list[dict]:
-    """Metricas de cada sensor (niveles 1, 2 y 3) lado a lado."""
     return request.app.state.reports.compare()

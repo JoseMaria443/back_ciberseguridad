@@ -8,6 +8,7 @@ pkgs.mkShell {
       ps.httpx
       ps.python-dotenv
       ps.psycopg
+      ps.pyjwt
       ps.pytest
     ]))
   ];

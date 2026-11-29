@@ -1,7 +1,3 @@
-"""Punto de arranque: aqui (y solo aqui) se eligen las implementaciones concretas.
-
-    uvicorn app.main:app --host 127.0.0.1 --port 8000
-"""
 import asyncio
 import logging
 from contextlib import asynccontextmanager
